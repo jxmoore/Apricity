@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Apricity</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <main class="layout">
+      <section class="viewport" id="viewport">
+        <canvas id="avatar-canvas"></canvas>
+        <div class="badge" id="rec-badge" hidden>● REC <span id="rec-time">0:00</span></div>
+        <div class="status" id="status">Click “Start camera” to begin.</div>
+      </section>
+
+      <aside class="sidebar">
+        <header><h1>Apricity</h1></header>
+
+        <div class="panel">
+          <div class="webcam">
+            <video id="webcam" playsinline muted></video>
+            <canvas id="webcam-overlay"></canvas>
+          </div>
+          <div class="row">
+            <button id="btn-camera" class="primary">Start camera</button>
+            <button id="btn-demo" title="Animate the avatar with synthetic motion, no camera needed">Demo</button>
+            <button id="btn-calibrate" disabled title="Look straight at the avatar and press to set your neutral head pose">Calibrate</button>
+          </div>
+          <label class="device">Camera <select id="opt-camera"><option value="">Default</option></select></label>
+          <label class="device">Microphone <select id="opt-mic"><option value="">Default</option><option value="none">None</option></select></label>
+        </div>
+
+        <div class="panel">
+          <h2>Performance</h2>
+          <label class="check"><input type="checkbox" id="opt-mirror" checked /> Mirror (avatar copies you like a mirror)</label>
+          <label>Smoothing <input type="range" id="opt-smoothing" min="0" max="1" step="0.05" value="0.5" /></label>
+          <label>Expression strength <input type="range" id="opt-gain" min="0.5" max="2" step="0.05" value="1.2" /></label>
+          <label>Background
+            <select id="opt-background">
+              <option value="transparent">Transparent</option>
+              <option value="green">Green screen</option>
+              <option value="blue">Blue screen</option>
+              <option value="dark">Dark</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="panel" id="takes-panel">
+          <h2>Takes</h2>
+          <div class="row">
+            <button id="btn-record" class="record" disabled>Record</button>
+            <button id="btn-load" title="Open a saved .apricity.json take">Open take…</button>
+            <input type="file" id="file-load" accept=".json,application/json" hidden />
+          </div>
+          <ul id="takes" class="takes"></ul>
+        </div>
+
+        <div class="panel">
+          <h2>Export</h2>
+          <label>Resolution
+            <select id="opt-resolution">
+              <option value="1920x1080" selected>1920 × 1080</option>
+              <option value="1080x1080">1080 × 1080</option>
+              <option value="1080x1920">1080 × 1920 (vertical)</option>
+              <option value="2560x1440">2560 × 1440</option>
+              <option value="3840x2160">3840 × 2160 (4K)</option>
+            </select>
+          </label>
+          <label>Frame rate
+            <select id="opt-fps">
+              <option>24</option><option>25</option><option selected>30</option><option>50</option><option>60</option>
+            </select>
+          </label>
+          <p class="hint" id="export-hint">Exports a PNG sequence (transparent if the background is Transparent) plus audio.wav into a folder you choose.</p>
+        </div>
+
+        <details class="panel">
+          <summary>Blendshapes</summary>
+          <div id="meters" class="meters"></div>
+        </details>
+      </aside>
+    </main>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
