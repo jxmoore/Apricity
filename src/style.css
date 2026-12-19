@@ -77,6 +77,9 @@ button.small { padding: 3px 8px; font-size: 12px; }
 .meter { display: grid; grid-template-columns: 130px 1fr; align-items: center; gap: 6px; color: var(--muted); }
 .meter .bar { height: 6px; background: #2c2e36; border-radius: 3px; overflow: hidden; }
 .meter .bar > div { height: 100%; background: var(--accent); width: 0; }
+label.device select { max-width: 190px; }
+.status { max-width: calc(100% - 32px); line-height: 1.4; }
+.status.error { color: #ffb4b4; background: rgba(80, 10, 10, .75); }
 .hint { color: var(--muted); font-size: 12px; margin: 8px 0 0; line-height: 1.4; }
 .hint.warn { color: #f5b971; }
 .takes .take-name { font-weight: 600; }

@@ -7,6 +7,7 @@ import { Stage } from './render/stage.js';
 import { Recorder } from './recording/recorder.js';
 import { Take } from './recording/take.js';
 import { RESOLUTIONS, canExportToFolder, exportPngSequence } from './export/pngSequence.js';
+import { openCamera, listDevices } from './capture/camera.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -31,6 +32,8 @@ const els = {
   background: $('opt-background'),
   resolution: $('opt-resolution'),
   fps: $('opt-fps'),
+  camera: $('opt-camera'),
+  mic: $('opt-mic'),
   exportHint: $('export-hint'),
   meters: $('meters'),
 };
@@ -59,7 +62,10 @@ const state = {
   exporting: null, // { take, controller }
 };
 
-const setStatus = (text) => (els.status.textContent = text);
+function setStatus(text, { error = false } = {}) {
+  els.status.textContent = text;
+  els.status.classList.toggle('error', error);
+}
 const hasSource = () => !!state.stream || state.demo;
 
 function updateButtons() {
@@ -98,27 +104,86 @@ if (!canExportToFolder()) {
 }
 
 // ---------- Sources: camera and demo ----------
+const PREFS_KEY = 'apricity.devices';
+const prefs = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}');
+
+async function refreshDeviceLists() {
+  try {
+    const { cameras, microphones } = await listDevices();
+    const fill = (select, devices, extra, selected) => {
+      select.replaceChildren(
+        new Option('Default', ''),
+        ...extra,
+        ...devices.map((d, i) => new Option(d.label || `Device ${i + 1}`, d.deviceId)),
+      );
+      select.value = [...select.options].some((o) => o.value === selected) ? selected : '';
+    };
+    fill(els.camera, cameras, [], prefs.camera ?? '');
+    fill(els.mic, microphones, [new Option('None', 'none')], prefs.mic ?? '');
+  } catch (err) {
+    console.warn('Could not list devices', err);
+  }
+}
+refreshDeviceLists();
+navigator.mediaDevices?.addEventListener?.('devicechange', refreshDeviceLists);
+
+function saveDevicePrefs() {
+  prefs.camera = els.camera.value;
+  prefs.mic = els.mic.value;
+  localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+}
+for (const el of [els.camera, els.mic]) {
+  el.addEventListener('change', async () => {
+    saveDevicePrefs();
+    if (state.stream && !recorder.recording) {
+      stopCamera();
+      await startCamera();
+    }
+  });
+}
+
 async function startCamera() {
   els.btnCamera.disabled = true;
+  // Step 1: face tracker (wasm + model download).
   try {
     setStatus('Loading face tracker…');
     if (!tracker.landmarker) await tracker.init();
+  } catch (err) {
+    console.error(err);
+    setStatus(
+      `Could not load the face tracker: ${err.message ?? err}. ` +
+        'It downloads a model from storage.googleapis.com on first use; check your connection or firewall.',
+      { error: true },
+    );
+    updateButtons();
+    return;
+  }
+
+  // Step 2: camera, then microphone separately.
+  try {
     setStatus('Waiting for camera permission…');
-    const stream = await navigator.mediaDevices.getUserMedia({
-      video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 60 } },
-      audio: { echoCancellation: false, noiseSuppression: true, autoGainControl: true },
+    const { stream, audioError } = await openCamera({
+      videoDeviceId: els.camera.value || undefined,
+      audioDeviceId: els.mic.value && els.mic.value !== 'none' ? els.mic.value : undefined,
+      withAudio: els.mic.value !== 'none',
     });
     setDemo(false);
     state.stream = stream;
     els.video.srcObject = stream;
     await els.video.play();
     els.btnCamera.textContent = 'Stop camera';
-    setStatus('Look straight ahead and press Calibrate.');
-    setTimeout(() => els.status.textContent.startsWith('Look straight') && setStatus(''), 5000);
+    await refreshDeviceLists(); // labels become available after permission
+    if (audioError) {
+      console.warn(audioError.cause ?? audioError);
+      setStatus(`Camera is on, but no audio will be recorded. ${audioError.message}`, { error: true });
+    } else {
+      setStatus('Look straight ahead and press Calibrate.');
+      setTimeout(() => els.status.textContent.startsWith('Look straight') && setStatus(''), 5000);
+    }
   } catch (err) {
-    console.error(err);
-    setStatus(`Could not start camera: ${err.message ?? err}`);
+    console.error(err.cause ?? err);
     stopCamera();
+    setStatus(err.message ?? String(err), { error: true });
   } finally {
     updateButtons();
   }
