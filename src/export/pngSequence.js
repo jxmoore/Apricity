@@ -17,6 +17,62 @@ function safeName(name) {
   return name.replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').trim() || 'take';
 }
 
+/** A pool of workers that PNG-encode ImageBitmaps and write them to a folder. */
+class EncoderPool {
+  constructor(directory, size) {
+    this.workers = Array.from({ length: size }, () => {
+      const w = new Worker(new URL('./pngWorker.js', import.meta.url), { type: 'module' });
+      w.postMessage({ type: 'init', directory });
+      w.onmessage = (e) => this.onDone(w, e.data);
+      return w;
+    });
+    this.idle = [...this.workers];
+    this.waiting = []; // resolvers waiting for an idle worker
+    this.pending = new Map(); // id -> {resolve, reject}
+    this.inflight = new Set(); // promises for frames still encoding
+    this.nextId = 0;
+    this.error = null;
+  }
+
+  onDone(worker, { id, error }) {
+    const p = this.pending.get(id);
+    this.pending.delete(id);
+    if (error) {
+      this.error ??= new Error(error);
+      p?.reject(this.error);
+    } else p?.resolve();
+    const next = this.waiting.shift();
+    if (next) next(worker);
+    else this.idle.push(worker);
+  }
+
+  async acquire() {
+    if (this.error) throw this.error;
+    return this.idle.pop() ?? new Promise((resolve) => this.waiting.push(resolve));
+  }
+
+  /** Waits for a free worker, then queues the frame. Resolves once queued. */
+  async encode(bitmap, name) {
+    const worker = await this.acquire();
+    if (this.error) throw this.error;
+    const id = this.nextId++;
+    const done = new Promise((resolve, reject) => this.pending.set(id, { resolve, reject }));
+    done.catch(() => {}); // surfaced via this.error / drain()
+    this.inflight.add(done);
+    done.finally(() => this.inflight.delete(done)).catch(() => {});
+    worker.postMessage({ type: 'frame', bitmap, name, id }, [bitmap]);
+  }
+
+  async drain() {
+    await Promise.all([...this.inflight]);
+    if (this.error) throw this.error;
+  }
+
+  terminate() {
+    this.workers.forEach((w) => w.terminate());
+  }
+}
+
 async function writeFile(dir, name, blob) {
   const handle = await dir.getFileHandle(name, { create: true });
   const writable = await handle.createWritable();
@@ -57,25 +113,23 @@ export async function exportPngSequence({
   const total = Math.max(1, Math.ceil(take.duration * fps));
   const digits = Math.max(5, String(total).length);
   const renderer = stage.createExporter(width, height);
+  const pool = new EncoderPool(folder, Math.max(2, Math.min(12, (navigator.hardwareConcurrency || 4) - 1)));
 
   try {
     if (take.audio) {
       await writeFile(folder, 'audio.wav', await blobToWav(take.audio));
     }
 
-    let pendingWrite = Promise.resolve();
     for (let i = 0; i < total; i++) {
       if (signal?.aborted) throw new DOMException('Export cancelled', 'AbortError');
       const t = i / fps;
       const pose = solver.solve(take.sample(t * 1000), t);
       avatar.setPose(pose);
-      const png = await renderer.renderPng();
-      // Overlap writing frame i with rendering frame i+1.
-      await pendingWrite;
-      pendingWrite = writeFile(folder, `frame_${String(i).padStart(digits, '0')}.png`, png);
+      // Rendering is fast; encoding runs in parallel on the worker pool.
+      await pool.encode(renderer.renderFrame(), `frame_${String(i).padStart(digits, '0')}.png`);
       onProgress?.(i + 1, total);
     }
-    await pendingWrite;
+    await pool.drain();
 
     await writeFile(
       folder,
@@ -83,6 +137,7 @@ export async function exportPngSequence({
       new Blob([importNotes({ fps, width, height, total, hasAudio: !!take.audio })], { type: 'text/plain' }),
     );
   } finally {
+    pool.terminate();
     renderer.dispose();
   }
   return { folderName, frames: total };

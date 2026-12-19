@@ -60,16 +60,12 @@ export class Stage {
 
   /**
    * Create an offscreen renderer for export at a fixed size.
-   * Returns a function that renders the current scene and resolves to a PNG blob.
+   * renderFrame() renders the current scene and returns it as an ImageBitmap
+   * (cheap, stays on the GPU) that can be handed to a worker for encoding.
    */
   createExporter(width, height) {
     const canvas = new OffscreenCanvas(width, height);
-    const renderer = new THREE.WebGLRenderer({
-      canvas,
-      antialias: true,
-      alpha: true,
-      preserveDrawingBuffer: true,
-    });
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
     renderer.setPixelRatio(1);
     renderer.setSize(width, height, false);
     const camera = this.camera.clone();
@@ -77,10 +73,10 @@ export class Stage {
     camera.updateProjectionMatrix();
 
     return {
-      renderPng: async () => {
+      renderFrame: () => {
         this.applyBackground(renderer);
         renderer.render(this.scene, camera);
-        return canvas.convertToBlob({ type: 'image/png' });
+        return canvas.transferToImageBitmap();
       },
       dispose: () => renderer.dispose(),
     };
