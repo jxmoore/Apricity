@@ -163,7 +163,7 @@ export class PlaceholderDog {
 
     // Jaw and mouth.
     const jawOpen = s[B.jawOpen];
-    this.jaw.rotation.x = lerp(0, 0.55, jawOpen);
+    this.jaw.rotation.x = lerp(0, 0.8, jawOpen);
     this.jaw.position.x = (s[B.jawRight] - s[B.jawLeft]) * 0.05;
     const pucker = Math.max(s[B.mouthPucker], s[B.mouthFunnel]);
     this.muzzle.scale.x = 1 - pucker * 0.25 + (s[B.mouthStretchLeft] + s[B.mouthStretchRight]) * 0.1;

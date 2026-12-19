@@ -15,8 +15,8 @@ export class Stage {
   constructor(canvas) {
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
-    this.camera.position.set(0, 0.1, 6.2);
-    this.camera.lookAt(0, -0.25, 0);
+    this.camera.position.set(0, 0.2, 8);
+    this.camera.lookAt(0, -0.35, 0);
 
     const hemi = new THREE.HemisphereLight(0xffffff, 0x8890a0, 1.6);
     const key = new THREE.DirectionalLight(0xffffff, 2.2);

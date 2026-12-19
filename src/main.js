@@ -3,6 +3,7 @@ import { BLENDSHAPE_NAMES } from './tracking/blendshapes.js';
 import { PoseSolver } from './avatar/poseSolver.js';
 import { PlaceholderDog } from './avatar/placeholderDog.js';
 import { Stage } from './render/stage.js';
+import { demoFrame } from './tracking/demoSource.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -14,6 +15,7 @@ const els = {
   overlay: $('webcam-overlay'),
   btnCamera: $('btn-camera'),
   btnCalibrate: $('btn-calibrate'),
+  btnDemo: $('btn-demo'),
   btnRecord: $('btn-record'),
   mirror: $('opt-mirror'),
   smoothing: $('opt-smoothing'),
@@ -25,11 +27,13 @@ const els = {
 const stage = new Stage(els.canvas);
 const avatar = new PlaceholderDog();
 stage.setAvatar(avatar);
+avatar.setPose(new PoseSolver().solve(demoFrame(0), 0)); // a sensible resting pose before tracking starts
 
 const solver = new PoseSolver();
 const tracker = new FaceTracker();
 
 let stream = null;
+let demo = false;
 let lastVideoTime = -1;
 /** Most recent raw frame from the tracker. */
 let lastFrame = null;
@@ -66,6 +70,7 @@ async function startCamera() {
     await els.video.play();
     setStatus('');
     els.btnCamera.textContent = 'Stop camera';
+    setDemo(false);
     els.btnCalibrate.disabled = false;
     els.btnRecord.disabled = false;
   } catch (err) {
@@ -84,8 +89,18 @@ function stopCamera() {
   lastFrame = null;
   els.btnCamera.textContent = 'Start camera';
   els.btnCalibrate.disabled = true;
-  els.btnRecord.disabled = true;
+  els.btnRecord.disabled = !demo;
 }
+
+function setDemo(on) {
+  demo = on;
+  els.btnDemo.textContent = demo ? 'Stop demo' : 'Demo';
+  if (demo && stream) stopCamera();
+  if (!demo && !stream) lastFrame = null;
+  els.btnRecord.disabled = !(demo || stream);
+  setStatus(demo ? 'Demo mode: synthetic face motion, no camera.' : stream ? '' : 'Click “Start camera” to begin.');
+}
+els.btnDemo.addEventListener('click', () => setDemo(!demo));
 
 els.btnCamera.addEventListener('click', () => (stream ? stopCamera() : startCamera()));
 els.btnCalibrate.addEventListener('click', () => {
@@ -139,6 +154,9 @@ function loop(now) {
     lastVideoTime = els.video.currentTime;
     lastFrame = tracker.detect(els.video, now);
     drawOverlay(lastFrame);
+    onTrackedFrame?.(lastFrame, now);
+  } else if (demo) {
+    lastFrame = demoFrame(now);
     onTrackedFrame?.(lastFrame, now);
   }
 
