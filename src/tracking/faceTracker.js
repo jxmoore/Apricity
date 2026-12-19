@@ -1,4 +1,4 @@
-import { FaceLandmarker, FilesetResolver } from '@mediapipe/tasks-vision';
+import { FaceLandmarker } from '@mediapipe/tasks-vision';
 import wasmLoaderPath from '@mediapipe/tasks-vision/wasm/vision_wasm_internal.js?url';
 import wasmBinaryPath from '@mediapipe/tasks-vision/wasm/vision_wasm_internal.wasm?url';
 import { Matrix4, Quaternion, Vector3 } from 'three';
@@ -23,8 +23,7 @@ export class FaceTracker {
   lastTimestamp = -1;
 
   async init({ delegate = 'GPU' } = {}) {
-    // The local wasm path keeps the runtime offline; the model is fetched once and cached.
-    void FilesetResolver; // fileset is built by hand so Vite can bundle the wasm.
+    // Wasm is bundled locally by Vite; the model file is fetched from Google's CDN.
     const fileset = { wasmLoaderPath, wasmBinaryPath };
     const options = {
       baseOptions: { modelAssetPath: MODEL_URL, delegate },
