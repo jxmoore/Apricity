@@ -77,3 +77,7 @@ button.small { padding: 3px 8px; font-size: 12px; }
 .meter { display: grid; grid-template-columns: 130px 1fr; align-items: center; gap: 6px; color: var(--muted); }
 .meter .bar { height: 6px; background: #2c2e36; border-radius: 3px; overflow: hidden; }
 .meter .bar > div { height: 100%; background: var(--accent); width: 0; }
+.hint { color: var(--muted); font-size: 12px; margin: 8px 0 0; line-height: 1.4; }
+.hint.warn { color: #f5b971; }
+.takes .take-name { font-weight: 600; }
+.takes li.playing .take-name { color: var(--accent); }

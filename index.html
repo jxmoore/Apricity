@@ -48,8 +48,29 @@
           <h2>Takes</h2>
           <div class="row">
             <button id="btn-record" class="record" disabled>Record</button>
+            <button id="btn-load" title="Open a saved .apricity.json take">Open take…</button>
+            <input type="file" id="file-load" accept=".json,application/json" hidden />
           </div>
           <ul id="takes" class="takes"></ul>
+        </div>
+
+        <div class="panel">
+          <h2>Export</h2>
+          <label>Resolution
+            <select id="opt-resolution">
+              <option value="1920x1080" selected>1920 × 1080</option>
+              <option value="1080x1080">1080 × 1080</option>
+              <option value="1080x1920">1080 × 1920 (vertical)</option>
+              <option value="2560x1440">2560 × 1440</option>
+              <option value="3840x2160">3840 × 2160 (4K)</option>
+            </select>
+          </label>
+          <label>Frame rate
+            <select id="opt-fps">
+              <option>24</option><option>25</option><option selected>30</option><option>50</option><option>60</option>
+            </select>
+          </label>
+          <p class="hint" id="export-hint">Exports a PNG sequence (transparent if the background is Transparent) plus audio.wav into a folder you choose.</p>
         </div>
 
         <details class="panel">
